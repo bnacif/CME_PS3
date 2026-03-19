@@ -1,0 +1,120 @@
+---
+title: CME Problem Set 3
+date: last-modified
+author: Breno Nacif
+format: pdf
+include-in-header:
+  text: |
+    \usepackage{fvextra}
+    \DefineVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,commandchars=\\\{\}}
+execute: 
+  fig-format: png
+engine: julia
+---
+
+## Setup & Packages
+First, we activate the project and load the necessary packages.
+For optimization, we use the `NLopt` package.
+
+```{julia}
+#| message: false
+#| output: false
+
+# activate local Project.toml to manage package versions
+import Pkg; Pkg.activate(".")
+
+# load packages
+using NLopt, Optim
+```
+
+# Question 1
+In this first question, we dicuss optimization. Particularly, we use different optimization methods to minimize the funcion:
+$$
+f(x)= x \sin (5x)
+$$
+
+over the interval $[0,10]$.
+
+## (a)
+Since we are in the univariate case, we use the algorithms: Golden Search, Brent's Method and Nelder-Mead. We also consider the conjugate gradient method since we can compute the first derivative of $f(x)$:
+$$
+f'(x)= \sin (5x) + 5x \cos (5x) 
+$$
+
+In the code block below we create the function and define bounds to be used by the methods. We also define the initial value for (.) method as 0.
+The relative and absolute tolerance for both $x$ and $f(x)$ is $10^-4$.
+
+
+```{julia}
+# define function
+f = x -> x * sin(5*x)
+
+println(f(pi/5))
+
+# define bounds 
+lb = -10.0;
+ub = 10.0;
+x0 = 0;
+
+#= N_g = 3   N_f would be 1 since one dim only 
+lb_g = fill(-5.52,N_g)
+ub_g = fill(5.52,N_g)
+x0_g = ones(N_g);
+=#
+f_vector = x -> f(x[1])
+```
+
+
+let us try the golden search first
+```{julia}
+res = Optim.optimize(f, lb, ub, GoldenSection())
+res
+println("Minimizer = ", round(res.minimizer,digits=5))
+println("Minimum = ", round(res.minimum,digits=5))
+```
+
+now let us try by brent's
+```{julia}
+res = Optim.optimize(f, lb, ub, Brent())
+res
+println("Minimizer = ", round(res.minimizer,digits=5))
+println("Minimum = ", round(res.minimum,digits=5))
+```
+
+gradient descent
+```{julia}
+res = Optim.optimize(f_vector,[x0], GradientDescent())
+println("Minimizer = ",round.(res.minimizer,digits=5))
+println("Minimum = ",round(res.minimum,digits=5))
+```
+
+LBFGS
+```{julia}
+res = Optim.optimize(f_vector,[x0], LBFGS())
+println("Minimizer = ",round.(res.minimizer,digits=5))
+println("Minimum = ",round(res.minimum,digits=5))
+```
+
+
+let us also try CRS
+```{julia}
+function obj(x::Vector, 1 grad::Vector)
+    return g(Vector{Float64}(x))
+end
+opt = NLopt.Opt(:GN_CRS2_LM, N_g)
+NLopt.lower_bounds!(opt, lb_g)
+NLopt.upper_bounds!(opt, ub_g)
+NLopt.maxeval!(opt, 15_000)
+NLopt.population!(opt, 300)
+NLopt.min_objective!(opt, obj)
+
+min_f, min_x, ret = NLopt.optimize(opt,x0_g)
+
+println("Minimizer = ",round.(min_x,digits=5))
+println("")
+println("Minimum = ",round(min_f,digits=5))
+
+```
+
+## (b)
+**How does your answer depend on the starting point? And on the algorithm?**
