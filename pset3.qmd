@@ -26,7 +26,7 @@ Pkg.activate(".")
 Pkg.instantiate() # reads Manifest.toml to download the exact pkg versions
 
 # load packages
-using NLopt, Optim, Plots
+using NLopt, Optim, Plots, FastGaussQuadrature, Random
 ```
 
 # Question 1
@@ -210,7 +210,6 @@ println("Estimated theta: ", round.(res_q2.minimizer, digits=4))
 println("Minimum g(theta): ", round(res_q2.minimum, digits=4))
 ```
 
-
 ## (d)
 **For each iteration $i$, record the trying point ($\theta_{i}$) and the value $g(\theta_{i})$. Plot in a graph the value of the iteration and $g(\theta_{i})$. Plot in 4 different graphs the iteration $i$ and the trying point $\theta_{i}$.**
 
@@ -241,7 +240,6 @@ p_thetas = plot(p1, p2, p3, p4, layout=(2, 2), size=(800, 600), xlabel="Trying P
 display(p_thetas)
 ```
 
-
 ## (e)
 **What is your estimate $\hat{\theta}$? How many iterations were necessary?**
 
@@ -250,3 +248,54 @@ From (c), $\hat{\theta}$ = `{julia} round.(res_q2.minimizer, digits=4)`, which r
 It took `{julia} Optim.iterations(res_q2)` iterations to converge.
 
 Note: each iteration requires multiple function evaluations using NM, so the number of trying points in the plots is greater than the number of iterations (= `{julia} iter_count`).
+
+
+# Question 3
+
+In this question, the goal is to compute the expected utility using different methods. Utility is given by
+$$
+u = \max {x,y}
+$$
+
+where $X, Y \sim \mathcal{N}(0,1)$ iid.
+
+## 1. **Using Gauss-Hermite quadrature.**
+
+We can use Gauss-Hermite because the limits of integration are $-\infty$ and $\infty$. Also, the integrand has $\exp(-x^2/2)$, which we can transform into $\exp(-z^2)$, weight function in Gauss-Hermite.
+
+```{julia}
+# number of nodes
+N = 100
+# weights; normalize so we do not have to change variables manually
+nodes_norm, weights_norm = gausshermite(N, normalize=true)
+exp_u_1 = 0.0
+# integration
+for i in 1:N
+    for j in 1:N
+        val = max(nodes_norm[i], nodes_norm[j])
+        exp_u_1 += weights_norm[i] * weights_norm[j] * val  # sum
+    end
+end
+println("Using Gauss-Hermite, E[u] = ", round(exp_u_1, digits=6))
+```
+
+## 2. **Using Monte Carlo integration.**
+
+To compute the expectation using the Monte Carlo method, we generate a large random sample of points for $X$ and $Y$ from the standard normal distribution. By the Law of Large Numbers, the sample average converges to the true expected value.
+
+```{julia}
+Random.seed!(1881) # for reproducibility
+
+# draw samples from N(0,1)
+N_mc = 1000000 #number of draws
+X_draws = randn(N_mc)
+Y_draws = randn(N_mc)
+
+# evaluate u = max(X, Y) for all pairs
+u_draws = max.(X_draws, Y_draws) # . for all pairs
+
+# sample average
+exp_u_2 = sum(u_draws) / N_mc
+
+println("Using Monte Carlo, E[u] = ", round(exp_u_2, digits=6))
+```
