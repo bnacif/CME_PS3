@@ -424,4 +424,4 @@ The analytical solutions for each item is presented below
 * $f(x) = \log(x) \Rightarrow f'(x) = \frac{1}{x} \Rightarrow f'(10) = 0.1$
 * $f(x) = x \cdot \sin(x) \Rightarrow f'(x) = \sin(x)+x \cdot \cos(x) \Rightarrow f'(1) =$ `{julia} sin(1) + cos(1)`.
 
-Therefore, results with both finite differences orders get to the true deerivative for all three cases.
+Therefore, results with both finite differences orders get to the true derivative for all three cases. However, note that for $f(x) = x\sin(x)$, the size of the step made a difference considering the centered difference with 2 points -- smaller steps return more precise approximation. This does not happen with the 4 centered difference though.
