@@ -14,17 +14,19 @@ engine: julia
 
 ## Setup & Packages
 First, we activate the project and load the necessary packages.
-For optimization, we use the `NLopt` package.
+For optimization, we use the package `Optim` and `NLopt`.
 
 ```{julia}
 #| message: false
 #| output: false
 
 # activate local Project.toml to manage package versions
-import Pkg; Pkg.activate(".")
+import Pkg; 
+Pkg.activate(".") 
+Pkg.instantiate() # reads Manifest.toml to download the exact pkg versions
 
 # load packages
-using NLopt, Optim
+using NLopt, Optim, Plots
 ```
 
 # Question 1
@@ -36,85 +38,215 @@ $$
 over the interval $[0,10]$.
 
 ## (a)
-Since we are in the univariate case, we use the algorithms: Golden Search, Brent's Method and Nelder-Mead. We also consider the conjugate gradient method since we can compute the first derivative of $f(x)$:
-$$
-f'(x)= \sin (5x) + 5x \cos (5x) 
-$$
+**Choose 3 optimization methods and optimize this function using relative, absolute tolerance for $f(x)$ and $x$ of $10^4$. If the method requires a starting point, use 0.**
 
-In the code block below we create the function and define bounds to be used by the methods. We also define the initial value for (.) method as 0.
-The relative and absolute tolerance for both $x$ and $f(x)$ is $10^-4$.
+Since we are in the univariate case, we use the algorithms Golden Search and Brent's Method. We also consider the Gradient Descent (GD) method and CRS. In the code block below, we define the interval, the initial value (GD and CRS) and the tolerance level.
 
+```{julia}
+# define bounds and starting point
+lb = 0.0;  # .0 makes julia understand as Float64
+ub = 10.0;
+x0 = 0.0;
+tol = 1e-4;
+```
 
+Now we implement the optimization.
 ```{julia}
 # define function
-f = x -> x * sin(5*x)
+# Objective function and its vector-input version
+f(x) = x * sin(5x)
+f_vector(x) = f(x[1])
 
-println(f(pi/5))
-
-# define bounds 
-lb = -10.0;
-ub = 10.0;
-x0 = 0;
-
-#= N_g = 3   N_f would be 1 since one dim only 
-lb_g = fill(-5.52,N_g)
-ub_g = fill(5.52,N_g)
-x0_g = ones(N_g);
-=#
-f_vector = x -> f(x[1])
-```
-
-
-let us try the golden search first
-```{julia}
-res = Optim.optimize(f, lb, ub, GoldenSection())
-res
-println("Minimizer = ", round(res.minimizer,digits=5))
-println("Minimum = ", round(res.minimum,digits=5))
-```
-
-now let us try by brent's
-```{julia}
-res = Optim.optimize(f, lb, ub, Brent())
-res
-println("Minimizer = ", round(res.minimizer,digits=5))
-println("Minimum = ", round(res.minimum,digits=5))
-```
-
-gradient descent
-```{julia}
-res = Optim.optimize(f_vector,[x0], GradientDescent())
-println("Minimizer = ",round.(res.minimizer,digits=5))
-println("Minimum = ",round(res.minimum,digits=5))
-```
-
-LBFGS
-```{julia}
-res = Optim.optimize(f_vector,[x0], LBFGS())
-println("Minimizer = ",round.(res.minimizer,digits=5))
-println("Minimum = ",round(res.minimum,digits=5))
-```
-
-
-let us also try CRS
-```{julia}
-function obj(x::Vector, 1 grad::Vector)
-    return g(Vector{Float64}(x))
+# NLopt compatible objective function
+function f_nlopt(x::Vector, grad::Vector)
+    return x[1] * sin(5 * x[1])
 end
-opt = NLopt.Opt(:GN_CRS2_LM, N_g)
-NLopt.lower_bounds!(opt, lb_g)
-NLopt.upper_bounds!(opt, ub_g)
-NLopt.maxeval!(opt, 15_000)
-NLopt.population!(opt, 300)
-NLopt.min_objective!(opt, obj)
 
-min_f, min_x, ret = NLopt.optimize(opt,x0_g)
+# gradient function for GD
+function g!(G, x)
+    G[1] = sin(5 * x[1]) + 5 * x[1] * cos(5 * x[1])
+end
 
-println("Minimizer = ",round.(min_x,digits=5))
-println("")
-println("Minimum = ",round(min_f,digits=5))
+# algorithms
+# Golden Search
+res_golden = Optim.optimize(f, lb, ub, GoldenSection(); rel_tol=tol, abs_tol=tol)
 
+# Brent
+res_brent  = Optim.optimize(f, lb, ub, Brent(); rel_tol=tol, abs_tol=tol)
+
+# Gradient Descent
+ops = Optim.Options(x_abstol=tol, x_reltol=tol, f_abstol=tol, f_reltol=tol)
+res_gd = Optim.optimize(f_vector, g!, [x0], GradientDescent(), ops)
+
+# CRS
+opt = NLopt.Opt(:GN_CRS2_LM, 1)
+NLopt.lower_bounds!(opt, [lb])
+NLopt.upper_bounds!(opt, [ub])
+NLopt.xtol_rel!(opt, tol)
+NLopt.xtol_abs!(opt, tol)
+NLopt.ftol_rel!(opt, tol)
+NLopt.ftol_abs!(opt, tol)
+NLopt.min_objective!(opt, f_nlopt)
+
+min_f, min_x, ret = NLopt.optimize(opt, [x0])
+
+# results
+println("Golden Section: Min = ", round(res_golden.minimum, digits=5), " at x = ", round(res_golden.minimizer, digits=5))
+println("Brent's Method: Min = ", round(res_brent.minimum, digits=5), " at x = ", round(res_brent.minimizer, digits=5))
+println("Gradient Descent: Min = ", round(res_gd.minimum, digits=5), " at x = ", round(res_gd.minimizer[1], digits=5))
+println("CRS: Min = ", round(min_f, digits=5), " at x = ", round(min_x[1], digits=5))
 ```
+
 
 ## (b)
 **How does your answer depend on the starting point? And on the algorithm?**
+
+Since we know the function, we can plot it in the interval $[0,10]$ and check the minimum points found by each method.
+```{julia}
+x_vals = range(lb, ub, length=1000)
+y_vals = f.(x_vals)
+
+p = plot(
+    [x_vals, [res_golden.minimizer], [res_brent.minimizer], [min_x[1]], [res_gd.minimizer[1]]], # in order
+    [y_vals, [res_golden.minimum], [res_brent.minimum], [min_f], [res_gd.minimum]],
+    seriestype = [:path :scatter :scatter :scatter :scatter],
+    label = ["" "Golden Search" "Brent's" "CRS" "Gradient Descent (x0=0)"],
+    color = [:black :orange :blue :green :purple],
+    marker = [:none :circle :circle :circle :circle],
+    alpha = [1 0.5 0.5 0.5 0.5],
+    markersize = [0 5 5 5 5],
+    linewidth = [1.5 0 0 0 0],
+    xlabel = "x", 
+    ylabel = "f(x)", 
+    legend = :bottomleft
+)
+display(p)
+```
+
+The first thing we observe is that the gradient descent method finds a minimum in the starting point $x_0=0$. Computing the first derivative of $f(x)$ in $x=0$:
+$$
+f'(x)= \sin (5x) + 5x \cos (5x) \Rightarrow f'(0)=0
+$$
+
+Therefore, since the method implies moving towards the direction where the function is steepest, it has no reason to move right from the start. The consequence is to miss the global minimum in the interval - and all other points below 0. 
+
+On the other hand, CRS also uses $x_0=0$, but the choice of other random points guarantees that the algorithm does not get stuck at the start. 
+For the other methods, the starting point is not used, but we also miss the global minimum. Since the minimum is close to the upper bound, and the Golden Search algorithm follows the golden rule to shrink the interval of search, it jumps the minimum in the beggining and cannot go back, finding only in a local minimum at 5.97588. The same goes for the Brent's Method, that finds the same local minimum - with a slightly different x though, 5.97571.
+
+
+# Question 2
+Given
+$$
+f(x_{1},x_{2}; \theta) = \theta_{1} x_{1} + \theta_{2} \exp(-x_{2}^{2})+ \theta_{3} \log (1+|x_{2}|) + \theta_{4}x_{1}^{x_{2}}
+$$
+
+and
+
+* f(1; 1; \theta_{0}) = y1 = 43.614
+* f(2; 4; \theta_{0}) = y2 = 563.694
+* f(-1; 2; \theta_{0}) = y3 = 43.230
+* f(2;-2; \theta_{0}) = y4 = 23.130
+
+we want to find $\theta_{0}$ that solves the system.
+
+## (a)
+**Create a function $g(\theta)$ that for each value of $\theta$, it computes the sum of the quadratic difference between the function for that $\theta$ and the four known points.**
+
+First, we define the functions $f(x_1, x_2, \theta)$ and $g(\theta)$, which computes the sum of the quadratic difference between $f(\theta)$ and the known points (loss function).
+
+```{julia}
+# define f
+function f(x1, x2, theta)
+    return theta[1]*x1 + theta[2]*exp(-x2^2) + theta[3]*log(1 + abs(x2)) + theta[4]*(x1^x2)
+end
+
+# define g
+function g(theta)
+    g = (f(1.0, 1.0, theta) - 43.614)^2 + (f(2.0, 4.0, theta) - 563.694)^2 + (f(-1.0, 2.0, theta) - 43.230)^2 + (f(2.0, -2.0, theta) - 23.130)^2
+    return g
+end
+```
+
+## (b)
+**What is the value of g($\theta_{1}$), when $\theta_{1}$ = (0; 0; 0; 0)?**
+
+```{julia}
+# define theta_1
+theta_1 = [0.0, 0.0, 0.0, 0.0]
+# g(theta_1)
+val_g0 = g(theta_1)
+
+println("For theta_1 = (0,0,0,0), g(theta_1) = ", round(val_g0, digits=4))
+```
+
+## (c)
+**Get your best estimate of $\theta_{0}$ minimizing the function $g(\theta_{0})$. You can choose your preferred algorithm.**
+
+Below we minimize the loss function $g$ using the Nelder-Mead method. We define a function to store the trying point and the function value for each iteration to be used in item (d).
+
+```{julia}
+iters = Int[]
+g_vals = Float64[]
+theta_vals = Vector{Float64}[]
+iter_count = 0
+
+function g_tracker(theta)
+    global iter_count, iters, g_vals, theta_vals
+    iter_count += 1  # plot starts at 1
+    
+    val = g(theta)
+    # store trying point and value
+    push!(iters, iter_count)
+    push!(g_vals, val)
+    push!(theta_vals, copy(theta))
+
+    return val
+end
+
+# optimization
+theta_1 = [0.0, 0.0, 0.0, 0.0]
+res_q2 = Optim.optimize(g_tracker, theta_1, NelderMead())
+println("Estimated theta: ", round.(res_q2.minimizer, digits=4))
+println("Minimum g(theta): ", round(res_q2.minimum, digits=4))
+```
+
+
+## (d)
+**For each iteration $i$, record the trying point ($\theta_{i}$) and the value $g(\theta_{i})$. Plot in a graph the value of the iteration and $g(\theta_{i})$. Plot in 4 different graphs the iteration $i$ and the trying point $\theta_{i}$.**
+
+We recover the iteration number, the value of $g(\theta_i)$, and the $\theta_i$ vector from the function `g_tracker`.
+
+```{julia}
+# plot
+# tracked theta vector for each array
+theta1_vals = [t[1] for t in theta_vals]
+theta2_vals = [t[2] for t in theta_vals]
+theta3_vals = [t[3] for t in theta_vals]
+theta4_vals = [t[4] for t in theta_vals]
+
+# plot
+# g(theta)
+p_g = plot(iters, g_vals, 
+           xlabel="Trying Point (i)", ylabel="g(θ)", 
+           linewidth=2, color=:black, legend=false)
+display(p_g)
+
+# theta_i
+p1 = plot(iters, theta1_vals, title="θ₁", color=:blue, legend=false)
+p2 = plot(iters, theta2_vals, title="θ₂", color=:red, legend=false)
+p3 = plot(iters, theta3_vals, title="θ₃", color=:green, legend=false)
+p4 = plot(iters, theta4_vals, title="θ₄", color=:purple, legend=false)
+
+p_thetas = plot(p1, p2, p3, p4, layout=(2, 2), size=(800, 600), xlabel="Trying Point (i)")
+display(p_thetas)
+```
+
+
+## (e)
+**What is your estimate $\hat{\theta}$? How many iterations were necessary?**
+
+From (c), $\hat{\theta}$ = `{julia} round.(res_q2.minimizer, digits=4)`, which returns $g(\hat{\theta})$ = `{julia} round(res_q2.minimum, digits=4)`. 
+
+It took `{julia} Optim.iterations(res_q2)` iterations to converge.
+
+Note: each iteration requires multiple function evaluations using NM, so the number of trying points in the plots is greater than the number of iterations (= `{julia} iter_count`).
