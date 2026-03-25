@@ -142,10 +142,10 @@ $$
 
 and
 
-* f(1; 1; \theta_{0}) = y1 = 43.614
-* f(2; 4; \theta_{0}) = y2 = 563.694
-* f(-1; 2; \theta_{0}) = y3 = 43.230
-* f(2;-2; \theta_{0}) = y4 = 23.130
+* f(1; 1; $\theta_{0}$) = y1 = 43.614
+* f(2; 4; $\theta_{0}$) = y2 = 563.694
+* f(-1; 2; $\theta_{0}$) = y3 = 43.230
+* f(2;-2; $\theta_{0}$) = y4 = 23.130
 
 we want to find $\theta_{0}$ that solves the system.
 
@@ -247,7 +247,7 @@ From (c), $\hat{\theta}$ = `{julia} round.(res_q2.minimizer, digits=4)`, which r
 
 It took `{julia} Optim.iterations(res_q2)` iterations to converge.
 
-Note: each iteration requires multiple function evaluations using NM, so the number of trying points in the plots is greater than the number of iterations (= `{julia} iter_count`).
+Note: each iteration requires multiple function evaluations using NM, so the number of trying points in the plots is greater than the number of iterations (trying points = `{julia} iter_count`).
 
 
 # Question 3
@@ -261,7 +261,7 @@ where $X, Y \sim \mathcal{N}(0,1)$ iid.
 
 ## 1. **Using Gauss-Hermite quadrature.**
 
-We can use Gauss-Hermite because the limits of integration are $-\infty$ and $\infty$. Also, the integrand has $\exp(-x^2/2)$, which we can transform into $\exp(-z^2)$, weight function in Gauss-Hermite.
+We can use Gauss-Hermite because the limits of integration are $-\infty$ and $\infty$. Also, the integrand has $\exp(-x^2/2)$, which we can transform into $\exp(-z^2)$, the weight function in Gauss-Hermite.
 
 ```{julia}
 # number of nodes
@@ -298,4 +298,62 @@ u_draws = max.(X_draws, Y_draws) # . for all pairs
 exp_u_2 = sum(u_draws) / N_mc
 
 println("Using Monte Carlo, E[u] = ", round(exp_u_2, digits=6))
+```
+
+
+# Question 4
+
+Now continue applying integration methods. This time, we use the trapezoid rule to compute the integral of the functions below. In each item, we use $n = 3, 5, 10, 15, 20$ nodes.
+Since we are going to repeat the same process in each item, it is useful to create a function and apply it next.
+
+```{julia}
+function trapezoid(f, a, b, n)
+    # define the size of the intervals
+    h = (b - a) / (n - 1)
+    # generate nodes
+    x = range(a, b, length=n)
+    # sum the areas of the trapezoids
+    integral = 0.0
+    for i in 1:(n-1)
+        integral += (h / 2) * (f(x[i]) + f(x[i+1]))
+    end
+    
+    return integral
+end
+
+# Setup the parameters
+a = 0.0
+b = 1.0
+node_list = [3, 5, 10, 15, 20];
+```
+
+## (a)
+**$\int_{0}^{1} x \; dx$**
+
+```{julia}
+f_a(x) = x
+for n in node_list
+    res = trapezoid(f_a,a,b,n)
+    println("n = ", n, "| integral = ", res)
+end
+```
+
+## (b)
+**$\int_{0}^{1} x \; \sin x \; dx$**
+```{julia}
+f_b(x) = x*sin(x)
+for n in node_list
+    res = trapezoid(f_b,a,b,n)
+    println("n = ", n, "| integral = ", res)
+end
+```
+
+## (c)
+**$\int_{0}^{1} \sqrt{1-x^2} \; dx$**
+```{julia}
+f_c(x) = sqrt(1-x^2)
+for n in node_list
+    res = trapezoid(f_c,a,b,n)
+    println("n = ", n, "| integral = ", res)
+end
 ```
