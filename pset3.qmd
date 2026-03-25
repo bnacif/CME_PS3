@@ -357,3 +357,71 @@ for n in node_list
     println("n = ", n, "| integral = ", res)
 end
 ```
+
+
+# Question 5
+
+In this last exercise que shift the focus to numerical differentiation. We compute the derivative of the functions below using finite differences with 2 and 4 points. In each item, we consider $h = 0.001, 0.005, 0.01, 0.05$.
+As in the last exercise, we define a function here to apply on each item.
+
+```{julia}
+# following Driscoll and Braun (2022), 5.4
+# 2-point centered difference
+function cd2(f, x, h)
+    return (f(x + h) - f(x - h)) / 2h
+end
+
+# 4-point centered difference
+function cd4(f, x, h)
+    return (f(x - 2h) - 8f(x - h) + 8f(x + h) - f(x + 2h)) / 12h 
+end
+
+# define step sizes
+h_steps = [0.001, 0.005, 0.01, 0.05]
+
+# define function to print a table
+function print_table(f, x, h_vals)
+    println("h\t| order 2\t| order 4")  #\t for tab
+    println("")
+    for h in h_steps
+        val2 = cd2(f, x, h)
+        val4 = cd4(f, x, h)
+        println(h, "\t| ", round(val2, digits=6), "\t| ", round(val4, digits=6))
+    end
+end
+```
+
+## (a)
+$f(x)=x^2$ at $x = 5$
+```{julia}
+f_a(x) = x^2
+x_a = 5.0
+print_table(f_a, x_a, h_steps)
+```
+
+## (b)
+$f(x)=log(x)$ at $x = 10$:
+```{julia}
+f_b(x) = log(x)
+x_b = 10.0
+print_table(f_b,x_b,h_steps)
+```
+
+## (c)
+$f(x)=x \sin(x)$ at $x = 1$:
+```{julia}
+f_c(x) = x*sin(x)
+x_c = 1.0
+print_table(f_c,x_c,h_steps)
+```
+
+## (d)
+**How do your results compare with the analytical solution?**
+
+The analytical solutions for each item is presented below
+
+* $f(x) = x^2 \Rightarrow f'(x) = 2x \Rightarrow f'(5) = 10$
+* $f(x) = \log(x) \Rightarrow f'(x) = \frac{1}{x} \Rightarrow f'(10) = 0.1$
+* $f(x) = x \cdot \sin(x) \Rightarrow f'(x) = \sin(x)+x \cdot \cos(x) \Rightarrow f'(1) =$ `{julia} sin(1) + cos(1)`.
+
+Therefore, results with both finite differences orders get to the true deerivative for all three cases.
